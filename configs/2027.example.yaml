@@ -1,0 +1,70 @@
+# Overlay for the 2027 imagery year. Use on top of the base config:
+#     nlpv -c configs/2026.yaml -c configs/2027.yaml <command>
+# Copy this file to configs/2027.yaml and replace every value marked CHECK once PDOK / Beeldmateriaal,
+# 3DBAG, AHN, CBS and Liander have published the 2027 versions. Everything not listed here is inherited
+# from 2026.yaml (models, recipes, thresholds, GSD). See docs/NEW_YEAR.md for the full procedure.
+
+year: 2027
+
+imagery:
+  # CHECK: index name follows the 2026 pattern (BM_HRL<year>O_RGB_TIF.json); confirm on the Beeldmateriaal dataroom.
+  index_url: https://basisdata.nl/hwh-portal/20230609_tmp/links/nationaal/Nederland/BM_HRL2027O_RGB_TIF.json
+  index: meta/ortho_index_2027.json
+  dir: ortho2027
+  # CHECK: open the new index and copy the file-name pattern of one tile.
+  tile_name: "2027_{x:06d}_{y:06d}_RGB_JPEG_hrl.tif"
+  review_context_layers: {rgb_2026: 2026_orthoHR, rgb_2025: 2025_orthoHR, rgb_2024: 2024_orthoHR}
+
+cameras:
+  # CHECK: the exposure-centre index ("beeldmiddenoverzicht") of the same flight.
+  index_url: https://basisdata.nl/hwh-portal/20230609_tmp/links/nationaal/Nederland/BM_HRL2027_BMO.json
+  dir: meta/bmo2027
+  parquet: meta/cameras_2027.parquet
+
+bag3d:
+  # CHECK: newest 3DBAG release (https://3dbag.nl/en/download); the version string is part of the URL.
+  version: v2026XXXX
+  url: https://data.3dbag.nl/v2026XXXX/3dbag_nl.gpkg.zip
+  gpkg: 3dbag/v2026XXXX/3dbag_nl.gpkg
+
+bag:
+  # The extract URL is stable; record the date of the extract you download (shortly after the flight).
+  extract_date: "2027-09-XX"
+  dir: bag/2027-09-XX
+  pand: bag/2027-09-XX/bag_pand_current.parquet
+  vbo: bag/2027-09-XX/bag_vbo_current.parquet
+  bag_only: meta/bag_only_pand_2027.parquet
+  presence_bag_only: meta/bag_only_pand_2027.parquet   # both passes use the same set in a fresh run
+  roof_units: meta/roof_units_2027.parquet
+
+ahn:
+  # CHECK: AHN6 coverage grows per delivery; the URL pattern contains the flight year of the tiles.
+  ahn6_dsm_url: "https://basisdata.nl/hwh-ahn/AHN6/03a_DSM_50cm/AHN6_2025_R_{x}_{y}.TIF"
+  ahn6_year: 2025
+
+cbs:
+  period: 2026JJ00            # CHECK: end-of-year capacity one year before the imagery; may be provisional
+  municipalities_url: "https://service.pdok.nl/cbs/gebiedsindelingen/2026/wfs/v1_0?service=WFS&version=2.0.0&request=GetFeature&typeNames=gebiedsindelingen:gemeente_gegeneraliseerd&outputFormat=json"
+  dir: cbs/2026
+
+liander:
+  year: 2027
+  # CHECK: copy the links from https://www.liander.nl/over-ons/open-data (file names change per year).
+  consumption_url: https://www.liander.nl/-/media/files/open-data/kleinverbruikdata/verbruiksdata-kv-2027.csv
+  feedin_url: https://www.liander.nl/-/media/files/open-data/terugleverdata-kleinverbruikaansluitingen/terugleverdata-kv-2027.csv
+  dir: liander/2027
+
+labels:
+  # After a validation / labelling round on 2027 imagery (docs/NEW_YEAR.md) point this at the new release.
+  dir: labels
+  train_dir: train/v10
+
+national:
+  tiles: meta/national_tiles_2027.json
+  presence_run: runs/2027/national_presence
+  area_run: runs/2027/national_area
+  presence_product: runs/2027/presence_product/national_pv.parquet
+  merged: runs/2027/merged/national_pv.parquet
+  facets: runs/2027/facets
+  flat: runs/2027/flat_orientation
+  artifact: runs/2027/artifact

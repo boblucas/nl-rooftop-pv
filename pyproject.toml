@@ -1,0 +1,69 @@
+[project]
+name = "nlpv"
+version = "0.1.0"
+description = "National Dutch rooftop solar-PV dataset from public aerial imagery, BAG/3DBAG and AHN"
+readme = "README.md"
+requires-python = ">=3.12"   # the pinned numpy needs 3.12
+license = { file = "LICENSE" }
+# Exact pins: these are the versions that produced the 2026 dataset (Python 3.12, CUDA 13.0).
+dependencies = [
+    "numpy==2.5.2",
+    "pandas==3.0.6",
+    "pyarrow==25.0.1",
+    "shapely==2.1.2",
+    "rasterio==1.5.2",
+    "affine==3.0.1",
+    "pyproj==3.8.0",
+    "geopandas==1.2.0",
+    "opencv-python-headless==5.0.0.93",
+    "pillow==12.3.0",
+    "scipy==1.18.1",
+    "scikit-learn==1.9.1",
+    "joblib==1.6.0",
+    "duckdb==1.5.6",
+    "lxml==6.1.3",
+    "requests==2.34.2",
+    "PyYAML==6.0.3",
+]
+
+[project.optional-dependencies]
+# GPU stages (training, national inference, pseudo-labels). Install torch from the CUDA index
+# that matches your driver, e.g. https://download.pytorch.org/whl/cu130 (see docs/REPRODUCE.md).
+gpu = [
+    "torch==2.14.0",
+    "torchvision==0.29.1",
+    "timm==1.0.30",
+    "segmentation-models-pytorch==0.5.0",
+]
+yield = ["pvlib==0.16.1"]
+laz = ["laspy==2.7.0", "lazrs==0.8.2"]
+review = ["fastapi>=0.115", "uvicorn>=0.30"]
+dev = ["pytest>=8", "httpx>=0.27"]
+all = ["nlpv[gpu,yield,laz,review,dev]"]
+
+[project.scripts]
+nlpv = "nlpv.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"nlpv.review" = ["static/*"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: needs CUDA", "realdata: needs the local data mirrors (see docs/REPRODUCE.md#smoke-test)"]
+addopts = "-m 'not gpu and not realdata'"

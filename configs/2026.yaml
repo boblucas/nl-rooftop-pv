@@ -1,0 +1,110 @@
+# nlpv configuration for the 2026 imagery year (the published dataset).
+#
+# Relative paths are resolved against `data_root`. `${VAR:-default}` is expanded from the environment.
+# Overlay a second file with machine-specific paths:  nlpv -c configs/2026.yaml -c local.yaml <command>
+# (see configs/local.example.yaml). Everything that changes for a new year is marked [YEAR].
+
+year: 2026                                   # [YEAR]
+data_root: ${NLPV_DATA_ROOT:-data}
+cpu_workers: 4                               # default cap for CPU pools (memory pressure, docs/REPRODUCE.md)
+
+imagery:                                     # PDOK / Beeldmateriaal "HRL" 8 cm RGB orthomosaic, 1 km tiles
+  gsd_m: 0.08                                # models were trained at 8 cm; do not change
+  index_url: https://basisdata.nl/hwh-portal/20230609_tmp/links/nationaal/Nederland/BM_HRL2026O_RGB_TIF.json   # [YEAR]
+  index: meta/ortho_index_2026.json          # [YEAR]
+  dir: ortho2026                             # [YEAR] ~1.98 TB, 40,247 tiles
+  tile_name: "2026_{x:06d}_{y:06d}_RGB_JPEG_hrl.tif"   # [YEAR] check the names in the new index
+  wms_url: https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0   # context layers for review queues, 2023 samples
+  wms_layer_2023: 2023_orthoHR
+  review_context_layers: {rgb_2025: 2025_orthoHR, rgb_2024: 2024_orthoHR, rgb_2023: 2023_orthoHR}   # [YEAR]
+
+cameras:                                     # "beeldmiddenoverzicht": exposure centres of the same flight
+  index_url: https://basisdata.nl/hwh-portal/20230609_tmp/links/nationaal/Nederland/BM_HRL2026_BMO.json     # [YEAR]
+  dir: meta/bmo2026                          # [YEAR]
+  parquet: meta/cameras_2026.parquet         # [YEAR] 224,877 exposures in 40 blocks for 2026
+
+bag3d:                                       # 3DBAG LoD2.2 roof planes (TU Delft 3D geoinformation)
+  version: v20250903                         # [YEAR] use the newest release
+  url: https://data.3dbag.nl/v20250903/3dbag_nl.gpkg.zip   # [YEAR]
+  gpkg: 3dbag/v20250903/3dbag_nl.gpkg        # [YEAR]
+
+bag:                                         # LV BAG national extract (Kadaster, via PDOK)
+  extract_url: https://service.pdok.nl/lv/bag/atom/downloads/lvbag-extract-nl.zip
+  extract_date: "2026-09-08"                 # [YEAR] date of the extract you downloaded
+  dir: bag/2026-09-08                        # [YEAR]
+  pand: bag/2026-09-08/bag_pand_current.parquet
+  vbo: bag/2026-09-08/bag_vbo_current.parquet
+  bag_only: meta/bag_only_pand_2026.parquet  # BAG pand absent from 3DBAG (footprint-only buildings), area pass
+  # The 2026 presence pass ran before the 8 Sep 2026 extract was parsed and used the July 2025 BAG-only set.
+  # Re-runs can use `bag_only` for both passes (pand missing from the presence pass get presence by the area rule).
+  presence_bag_only: meta/bag_only_pand_2025.parquet
+  roof_units: meta/roof_units_2026.parquet   # [YEAR]
+  roof_unit_dist_m: 0.2
+
+ahn:                                         # AHN 0.5 m DSM (Rijkswaterstaat / Het Waterschapshuis)
+  sheet_index_url: https://basisdata.nl/hwh-ahn/AUX/bladwijzer.gpkg   # AHN5 kaartbladen with download URLs
+  ahn5_dsm_column: AHN5_05M_R
+  ahn6_dsm_url: "https://basisdata.nl/hwh-ahn/AHN6/03a_DSM_50cm/AHN6_2025_R_{x}_{y}.TIF"   # [YEAR] 1 km tiles, partial coverage
+  ahn6_year: 2025                            # [YEAR]
+  dir: ahn
+  index: meta/ahn_index.json
+
+cbs:                                         # CBS StatLine 85005NED: installed solar capacity per municipality
+  odata_url: https://opendata.cbs.nl/ODataApi/odata/85005NED
+  period: 2025JJ00                           # [YEAR] end-of-year capacity used for the kWp calibration
+  municipalities_url: "https://service.pdok.nl/cbs/gebiedsindelingen/2025/wfs/v1_0?service=WFS&version=2.0.0&request=GetFeature&typeNames=gebiedsindelingen:gemeente_gegeneraliseerd&outputFormat=json"   # [YEAR]
+  dir: cbs/2025                              # [YEAR]
+
+liander:                                     # Liander open data, small-consumer feed-in per postcode range
+  year: 2026                                 # [YEAR] reference date 1 January
+  consumption_url: https://www.liander.nl/-/media/files/open-data/kleinverbruikdata/verbruiksdata-kv-2026.csv              # [YEAR]
+  feedin_url: https://www.liander.nl/-/media/files/open-data/terugleverdata-kleinverbruikaansluitingen/terugleverdata-kv-2026.csv   # [YEAR]
+  dir: liander/2026                          # [YEAR]
+
+yield_table: meta/yield_table.parquet        # PVGIS TMY -> kWh/kWp per orientation (year-independent)
+runs: runs                                   # training / CV / pseudo-label outputs
+
+external:                                    # third-party training data, downloaded from the original source
+  utrecht_doi: 10.24416/UU01-NRFYSC
+  utrecht_base_url: "https://science.public.data.uu.nl/vault-onale001-msc-cosc-fidder/research-onale001-msc-cosc-fidder%5B1718790316%5D/original"
+  utrecht_dir: external/utrecht_pv
+  emmen_doi: 10.5281/zenodo.14860030
+  emmen_record: 14860030
+  emmen_dir: external/emmen_solar
+
+labels:
+  dir: labels                                # release label vectors (download, see release/README.md)
+  train_dir: train/v10                       # rasterised training set (`nlpv labels build`)
+  edge_rings: true                           # data "v10": 1-3 px not-PV ring around drawn arrays
+
+models:                                      # release weights (or your own `nlpv train` outputs)
+  presence: models/presence_final_v1.pt
+  area: models/area_final_v10.pt
+  presence_classifier: models/presence_classifier.joblib
+
+training:
+  # Recipes exactly as used for the 2026 models (arguments of the research trainer).
+  area:            {steps: 10000, batch: 16, size: 384, lr: 2.0e-4, enc_lr: 1.0e-4, ema: 0.999, pos_weight: 3.0,
+                    weights: [0.45, 0.40, 0.15], pseudo: []}
+  presence:        {steps: 10000, batch: 16, size: 384, lr: 2.0e-4, enc_lr: 1.0e-4, ema: 0.999, pos_weight: 3.0,
+                    weights: [0.35, 0.20, 0.10, 0.35], pseudo: [runs/pseudo_v1, runs/pseudo_v2]}
+  teacher0:        {steps: 10000, batch: 16, size: 384, lr: 2.0e-4, enc_lr: 1.0e-4, ema: 0.999, pos_weight: 3.0,
+                    weights: [0.45, 0.40, 0.15], pseudo: [], subset: fit}
+  teacher1:        {steps: 10000, batch: 16, size: 384, lr: 2.0e-4, enc_lr: 1.0e-4, ema: 0.999, pos_weight: 3.0,
+                    weights: [0.35, 0.25, 0.10, 0.30], pseudo: [runs/pseudo_v1], subset: v5}
+  pseudo_v1: {tiles: configs/2026/pseudo_tiles_v1.json, per_tile: 24, hi: 0.9, lo: 0.05, seed: 0, shards: 3}
+  pseudo_v2: {tiles: configs/2026/pseudo_tiles_v2.json, per_tile: 24, hi: 0.9, lo: 0.05, seed: 1, shards: 3}
+
+national:
+  tiles: meta/national_tiles_2026.json       # [YEAR] written by `nlpv prepare tiles` from the imagery index
+  presence_run: runs/national_presence
+  area_run: runs/national_area
+  presence_product: runs/presence_product/national_pv.parquet
+  merged: runs/merged/national_pv.parquet
+  area_threshold_col: cs_area                # p >= 0.5 (v10 model); cs_hi = p >= 0.8 for the older v8 model
+  facets: runs/facets
+  flat: runs/flat_orientation
+  artifact: runs/artifact
+  readers: 10                                # national pass: decode/scene workers
+  writers: 10                                # ownership/feature workers
+  batch: 8

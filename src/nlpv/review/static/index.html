@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nlpv review</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main id="viewer"><canvas id="cv"></canvas><div id="hud"></div></main>
+<aside>
+  <h1>Rooftop PV review</h1>
+  <div id="progress"></div>
+  <label>Image <select id="layer"></select></label>
+  <div id="meta"></div>
+  <p id="note"></p>
+  <div class="row">
+    <button data-v="present">1 present</button>
+    <button data-v="absent">2 absent</button>
+    <button data-v="unsure">3 unsure</button>
+  </div>
+  <div class="row">
+    <button id="draw">d draw panels</button>
+    <button id="finish">Enter finish</button>
+    <button id="clear">x clear drawing</button>
+  </div>
+  <div id="drawstatus"></div>
+  <textarea id="comment" placeholder="comment (c)"></textarea>
+  <div class="row"><button id="prev">k previous</button><button id="next">j next</button></div>
+  <p class="keys">wheel = zoom, drag = pan, f = fit, h = hide outline. Judge the cyan (lean-corrected) roof.
+     Draw the panels you mean when answering present.</p>
+</aside>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Machine-specific overlay: point nlpv at data you already have instead of downloading it again.
+# Copy to configs/local.yaml (git-ignored) and use:  nlpv -c configs/2026.yaml -c configs/local.yaml <command>
+# Only list what differs; everything else comes from the year config.
+
+data_root: /data/nlpv                      # outputs and downloads (needs ~2.5 TB for one imagery year)
+
+imagery:
+  dir: /data/mirrors/ortho2026             # existing 1 km tile mirror
+cameras:
+  parquet: /data/mirrors/cameras_2026.parquet
+bag3d:
+  gpkg: /data/mirrors/3dbag/v20250903/3dbag_nl.gpkg
+models:
+  presence: /data/nlpv/models/presence_final_v1.pt
+  area: /data/nlpv/models/area_final_v10.pt
+  presence_classifier: /data/nlpv/models/presence_classifier.joblib
