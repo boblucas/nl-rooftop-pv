@@ -122,6 +122,7 @@ ground:                                      # ground-mounted / non-BAG PV (nlpv
   land: meta/nl_land_2025.parquet            # [YEAR] union of the CBS municipalities (`nlpv prepare land`)
   run: runs/national_ground                  # per tile: <x>_<y>.parquet installations + <x>_<y>_prob.png (all PV)
   installations: runs/national_ground/ground_installations.parquet   # `nlpv ground collect`
+  product: runs/national_ground/ground_installations_2026.parquet    # + sites and kWp (`nlpv ground capacity`)
   readers: 6
   writers: 8
   batch: 12

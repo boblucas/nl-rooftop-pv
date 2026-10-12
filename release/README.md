@@ -59,7 +59,8 @@ merge → facets ∥ flat orientation → artifact), plus the ground installatio
 | national_artifact_v1/units.parquet | 140,523,836 | 7ad383838eace8d8e9c304a9731635ff703edc5fbe347ddcedc75abae3cbbdaf |
 | national_artifact_v1/metadata.json | 688 | b38f949c55302133c4c3049581b56ddf0ba4de7a79a9985faf2dcafa806bb66f |
 | national_artifact_v1/national_pv.parquet | 585,213,404 | c2d9bf8196b94840d0ab0614045699069bf98fac7f5b4acfc0476ceae4ab66ee |
-| ground_installations_2026.parquet | 79,394,190 | 58067cec2c5b13f913c9172b900a3f6d742703c7ed871e61a5564f018601825f |
+| ground_installations_2026.parquet | 82,129,420 | 0f6d9b791bc5692505512d04b9fc5ba1d3a1fe8059910ac7bd08b61853b5cd2c |
+| ground_installations_2026_capacity.json | 1,214 | d4555c7dbc5a454a4bec68a75e29ebd5cd81dc281810bca70308931f68a7218c |
 | pv_history_2021_2026.parquet | 39,956,948 | b07c56cd742f8db6dfd4ef2bc83ffcf528087b3ae2f7cd4e2ae905b30dad0b42 |
 
 The dataset files (all but `national_pv.parquet`, an intermediate per-pand product) are attached to the

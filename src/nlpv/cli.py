@@ -255,6 +255,11 @@ def cmd_ground(a, cfg):
     elif a.what == "evaluate":
         from .ground.evaluate import score
         score(a.ckpt or cfg.path("models.ground"), a.labels or cfg.path("labels.dir"), out=a.report)
+    elif a.what == "capacity":
+        from .ground.capacity import run
+        hist = cfg.path("history.run") / f"history_{min(cfg['history.years'])}_{cfg.year}.parquet"
+        run(cfg.path("ground.installations"), a.out or cfg.path("ground.product"), cfg.path("cbs.dir"), cfg["cbs.period"],
+            history=a.history or hist, national_year=cfg.year)
 
 
 def cmd_history(a, cfg):
@@ -435,11 +440,12 @@ def parser():
     p.add_argument("--col", default="pv_area_m2")
     p.set_defaults(fn=cmd_validate)
 
-    p = sub.add_parser("ground", help="ground / non-BAG PV: national pass, collect installations, test-set evaluation")
-    p.add_argument("what", choices=["national", "collect", "evaluate"])
+    p = sub.add_parser("ground", help="ground / non-BAG PV: national pass, collect installations, test-set evaluation, sites + kWp")
+    p.add_argument("what", choices=["national", "collect", "evaluate", "capacity"])
+    p.add_argument("--history", default=None, help="history table for the capacity check (default history.run)")
     p.add_argument("--ckpt", default=None, help="default models.ground")
     p.add_argument("--tiles", default=None)
-    p.add_argument("--out", default=None, help="run dir (default ground.run)")
+    p.add_argument("--out", default=None, help="run dir (national, collect; default ground.run) / output table (capacity)")
     p.add_argument("--labels", default=None, help="label release dir with the ground_test windows (evaluate)")
     p.add_argument("--report", default=None, help="prefix for per-installation / per-window CSVs (evaluate)")
     p.add_argument("--readers", type=int, default=None)

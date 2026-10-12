@@ -73,3 +73,15 @@ def test_ground_rounds_selection():
     assert subset_ids(meta, None) == {"bag-1"}
     assert subset_ids(meta, None, ["ground_g1", "ground_g3_agent"]) == {"bag-1", "g1-1", "g3-1"}
     assert "g2t-1" not in subset_ids(meta, None, ["ground_test"])
+
+
+def test_merge_sites_across_tile_border():
+    from shapely.geometry import box
+    from nlpv.ground.capacity import merge_sites
+    d = pd.DataFrame(dict(
+        tile=["1000_1000", "2000_1000", "2000_1000"], inst=[1, 1, 2],
+        area_m2=[100.0, 50.0, 10.0], x=[1990.0, 2010.0, 2500.0], y=[1500.0, 1500.0, 1500.0],
+        polygon=[box(1980, 1490, 1999.5, 1510).wkt, box(2000.5, 1490, 2020, 1510).wkt, box(2490, 1490, 2510, 1510).wkt]))
+    s = merge_sites(d)
+    assert s.site_id.tolist() == ["1000_1000_1", "1000_1000_1", "2000_1000_2"]
+    assert s.site_area_m2.tolist() == [150.0, 150.0, 10.0] and s.site_n_tiles.tolist() == [2, 2, 1]

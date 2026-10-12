@@ -30,7 +30,7 @@ produce a 2027 edition (see [docs/NEW_YEAR.md](docs/NEW_YEAR.md)).
 | `facets.parquet` | group of panels with one orientation | `pand_id`, `mount`, `azimuth_deg`, `tilt_deg`, `area_proj_m2`, `area_panel_m2`, `kwp`, `yield_kwh_kwp`, `kwh_yr`, `p99_kw` |
 | `units.parquet` | roof unit (pand whose footprints touch) | `n_pand`, `pv_pand`, `pv_area_m2`, `kwp`, `kwh_yr` |
 | `metadata.json` | | kWp calibration factor, totals, shares by orientation source |
-| `ground_installations_2026.parquet` | ground / non-BAG installation (255,583) | `x`, `y`, `area_m2` (off the building union), `area_on_union_m2`, `p_mean`, `dist_building_m`, `polygon` |
+| `ground_installations_2026.parquet` | ground / non-BAG installation (255,583) | `x`, `y`, `area_m2` (off the building union), `kwp`, `site_id`, `site_area_m2`, `area_on_union_m2`, `p_mean`, `dist_building_m`, `polygon` |
 | `pv_history_2021_2026.parquet` | 2026 PV installation, roofs and ground (2.75 M) | `x`, `y`, `m2_2026`, `p2021`…`p2025` (present in that flight), `first_seen`, `flicker`, `kind` |
 
 Coordinates are RD New (EPSG:28992). Full schemas, units and limitations: [docs/DATASET_CARD.md](docs/DATASET_CARD.md).
@@ -52,6 +52,7 @@ Coordinates are RD New (EPSG:28992). Full schemas, units and limitations: [docs/
 6. Ground PV: a segmenter trained on the rooftop labels plus 447 ground windows runs over every 8 cm
    window on NL land; PV outside the building union (footprints + roof planes displaced for all three
    candidate cameras) forms the ground installations; PV inside it is rooftop PV, counted in step 1-5.
+   Their kWp: projected area x one factor (0.152 kWp/m²) calibrated to the CBS field capacity.
 7. History: the same model runs on the 2021-2025 orthomosaics where 2026 has PV (original tiles read
    with HTTP range requests); each 2026 installation is matched by the shape of its detected panels,
    allowing the 1-10 m shift by which the flights lean roofs differently.
@@ -90,6 +91,11 @@ expert). Sample sizes are small; the evaluation sets are described in the datase
   5 small installations near buildings, so small-array accuracy is **not** established: a visual review
   (AI agent, 100 cases) of national detections found most ground detections under ~5 m² to be false (water, shadows, stored
   goods, glass). Use the large installations; treat the small ones as candidates.
+- **Ground capacity**: 7.2 GWp in total, of which 6.2 GWp in field sites >= 1,000 m² (calibrated to CBS
+  field capacity end 2025). Checks: per municipality log-log Pearson 0.92 (104 municipalities); the same
+  factor on the field area detected in the spring flights 2021-2025 reproduces the CBS field capacity of
+  the year before within 8 % every year (2.22 vs 2.10, 3.24 vs 3.00, 4.02 vs 3.93, 5.14 vs 4.93,
+  5.71 vs 5.83 GWp).
 - **History**: 2.75 M installations; present in 2021 / 2023 / 2025: 42 % / 68 % / 87 % by count, 45 % /
   73 % / 92 % by area. Older flights are softer (native 8 cm vs 5 cm in 2026): the model drops out for a
   year on ~6.6 % of installations (bridged when a single year is missing), and ~40 % of installations
@@ -117,6 +123,7 @@ nlpv download cbs; nlpv yield-table; nlpv artifact
 # ground PV and history (models.ground)
 nlpv prepare land; nlpv ground national; nlpv ground collect; nlpv ground evaluate
 nlpv download history-index; nlpv history plan; nlpv history segment; nlpv history shape; nlpv history aggregate
+nlpv ground capacity                                   # sites across tile borders + kWp (CBS field calibration)
 ```
 
 The inference stages need the released model weights; training needs the vector labels (see

@@ -248,6 +248,14 @@ author over three rounds until all 200 were approved. Lessons:
 pre-pass was tested and rejected: it saves only 35-50 % (a third of all windows lies within 30 m of a
 building anyway) and missed ~40 % of the 2-10 m² arrays far from buildings (2-4 points of installation F1).
 
+**Capacity** (`ground/capacity.py`). Pieces of an installation in neighbouring tiles within 3 m are one site.
+kWp = projected area x one factor, CBS field capacity (end of the year before the flight) / area of sites
+>= 1,000 m² = 0.152 kWp/m² in 2026. The masks follow the panel rows, so the factor is per m² of module
+footprint, which module density and tilt put at 0.14-0.17. Two checks that were not used in the fit: per
+municipality the detected field capacity follows CBS (log-log Pearson 0.92), and the same factor on the
+field area detected in each earlier spring flight reproduces the CBS field capacity of the year before
+within 8 % for 2021-2025, which also checks the history.
+
 **Accuracy.** On the held-out test set (DATASET_CARD.md): parks 120/120 installations, no false
 installations, 3.1 % median area error; installation F1 0.988 overall. The test set has 5 small
 installations near buildings, so small-array accuracy is unmeasured; a visual review of national

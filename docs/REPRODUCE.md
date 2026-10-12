@@ -113,6 +113,7 @@ nlpv history plan                             # what to read per tile, from the 
 nlpv history segment                          # GPU, 2025 -> 2021 (range reads, resumable per tile-year)
 OMP_NUM_THREADS=1 nlpv history shape          # CPU shape matching, all years
 nlpv history aggregate                        # history table + summary
+nlpv ground capacity                          # sites across tile borders, kWp (CBS field), checks
 ```
 
 | stage | 2026 run | notes |
@@ -123,6 +124,7 @@ nlpv history aggregate                        # history table + summary
 | history segment | ~9.5 h per year (~3,900 tiles/h) with the GPU shared | network: ~0.2 s per 200 m block range read; 6 readers x 4 threads |
 | history shape | ~2.5 h for 5 years, 40 processes | `OMP_NUM_THREADS=1`: without it OpenCV gave each worker 190 threads (load 257 on 48 cores) |
 | history aggregate | 10 min | |
+| ground capacity | 1 min | 252,567 sites; factor 0.1520 kWp/m² |
 
 Operational lessons from the 2026 runs:
 - **Do not use the PDOK WMS for the history.** It serves re-encoded JPEG (10-35 % less sharp than the

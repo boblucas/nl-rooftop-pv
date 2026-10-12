@@ -83,11 +83,22 @@ on a carport touching a house): its on-union part is reported but not counted he
 | dist_building_m | float | m | distance from the centroid to the building union within the same 1 km tile (0.64 m grid); NaN when the tile has no building (2,421 rows) |
 | n_parts | int | | separate polygons of the installation |
 | polygon | string | WKT (RD) | off-union PV outline, simplified 0.1 m |
+| site_id | string | | the installation across tile borders: `tile_inst` of its largest piece (pieces within 3 m of each other in neighbouring tiles share it) |
+| site_area_m2, site_n_tiles | float, int | m², | off-union area and number of tiles of the site |
+| kwp | float | kWp | estimated installed capacity: area_m2 x 0.152 kWp/m² (`ground_installations_2026_capacity.json`) |
 
-Installations are cut at 1 km tile borders (a park crossing a border is two rows). Size classes: 143 k rows of
+Rows are per 1 km tile; `site_id` joins pieces of an installation that crosses a tile border (2,742 sites
+span several tiles; 252,567 sites in total). Size classes: 143 k rows of
 1-10 m² (0.6 km² in total), 97 k of 10-100 m², 11 k of 100-1,000 m², 2.6 k of 0.1-1 ha, 1.2 k over 1 ha
-(32 km²). Total 47.4 km² projected. No capacity is given yet: ground arrays are tilted and spaced
-differently from roof arrays, and the CBS field capacity has not been used for a calibration.
+(32 km²). Total 47.4 km² projected.
+
+**Capacity.** kWp = projected PV area x one national factor, calibrated like the rooftop factor: CBS
+85005NED "large installations on field" at the end of 2025 (6.22 GWp, 1,018 installations) divided by the
+area of all sites >= 1,000 m² (40.9 km²): 0.152 kWp per m² of module footprint seen from above (the masks
+follow the rows; gaps between rows are not counted). That is what module density and tilt predict
+(east-west parks ~0.14, south-facing ~0.17). Total 7.20 GWp: sites >= 1 ha 5.20, 0.1-1 ha 1.03,
+100-1,000 m² 0.49, 10-100 m² 0.40, < 10 m² 0.09 GWp. The same factor is applied to small installations,
+which CBS counts (if at all) among small installations without a roof/field split.
 
 ### `pv_history_2021_2026.parquet` (one row per 2026 PV installation, roofs and ground; 2,745,607 rows)
 
@@ -178,6 +189,8 @@ National totals of the 2026 rooftop edition (`metadata.json`): 3,088,881 BAG pan
 | ground windows | the same 200 windows, PV >= 2 m² vs verdict | 60 TP, 0 FP, 2 FN (window F1 0.984) |
 | small ground detections | visual review by an AI agent of 100 'first seen 2026' detections (80 random + 20 ground) | of 38 'ground' cases 29 false (water, shadows, stored goods, glass, vehicles), none a new field; below 5 m² 20 of 28 random cases false |
 | history matching | visual review by an AI agent of 100 'present 2024, absent 2025, present 2026' cases | before shape matching ~59 % were the same array displaced by lean; shape matching recovers 53 of the 78 cases with PV in 2025 (the rest: no 2025 detection at all) and calls 0 of 78 truly absent cases present |
+| ground capacity, municipalities | sites >= 1,000 m² x 0.152 kWp/m² vs CBS field capacity end 2025, 104 municipalities where CBS publishes it | log-log Pearson 0.919, Spearman 0.847; kWp/m² median 0.166, IQR 0.126-0.192 |
+| ground capacity, over time | the 2026 factor on the field area present in each earlier spring flight vs CBS field capacity at the end of the year before | 2021: 2.22 vs 2.10, 2022: 3.24 vs 3.00, 2023: 4.02 vs 3.93, 2024: 5.14 vs 4.93, 2025: 5.71 vs 5.83 GWp (within 8 %; the factor was fitted on 2026 only) |
 | history | national | present in 2021 / 2022 / 2023 / 2024 / 2025: 42.3 / 51.6 / 68.4 / 83.4 / 87.2 % by count, 45.1 / 57.2 / 72.6 / 87.1 / 91.8 % by area; first seen 2026: 9.1 % by count (an estimated ~40 % of these false), 6.6 % by area; flicker 6.6 % |
 
 ## Known limitations
@@ -207,8 +220,13 @@ National totals of the 2026 rooftop edition (`metadata.json`): 3,088,881 BAG pan
   building union were false (water, shadows, stored goods, greenhouse and conservatory glass, vehicles).
   Many 'ground' rows of 1-10 m² are PV on sheds, carports and annexes missing from BAG, or not PV at all.
   Floating PV and PV on boats are included when visible; mobile objects (a boat) can appear.
-- **Ground PV, delineation**: installations are cut at 1 km tile borders; rows of a park more than 3 m apart
-  are separate installations. Areas are projected (top view), not panel area.
+- **Ground PV, delineation**: rows are per 1 km tile (`site_id` joins the pieces); rows of a park more than
+  3 m apart are separate installations. Areas are projected (top view), not panel area.
+- **Ground capacity**: one national factor; per municipality the ratio to CBS varies (IQR 0.126-0.192
+  kWp/m²: module generation, east-west vs south rows). The calibration uses sites >= 1,000 m²; counting
+  sites from 100 m² would give 0.141, only those >= 1 ha 0.182. Imagery is from spring 2026 and CBS from
+  the end of 2025 (as for the rooftop factor). Capacity of false detections is included: about 0.5 GWp sits
+  in installations under 100 m², many of them not PV.
 - **History**: presence is the model's call on each year's image. 2021-2025 are native 8 cm and softer
   than 2026 (5 cm read at 8 cm): dark panels in shade, sun glare (panels white or pink), small shed arrays
   and parts of large arrays are missed more often there, so older presence is slightly under-counted. One
