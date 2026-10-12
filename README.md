@@ -1,3 +1,7 @@
+All solar panels in the Netherlands as observed on aerial photography (PDOK, 2021..2026). Including year of installation and capacity estimation.
+
+This whole repo is AI slop, but the basic idea is pretty solid and I verified the work by hand. It's better than ~99% F1 (eg: ~1% of all solar installations are missing, and ~1% of all detected solar installations are incorrect) based on verifying random samples myself. I believe it to be significantly better than the datasets available currently. The rest of the readme is AI
+
 # nl-rooftop-pv: solar panels in the Netherlands, per building and per installation
 
 `nlpv` builds a national photovoltaic (PV) dataset for the Netherlands from public data.
@@ -98,8 +102,9 @@ git clone <repo-url> nl-rooftop-pv && cd nl-rooftop-pv
 uv venv --python 3.12 && uv pip install --torch-backend cu130 -e ".[all]"   # pip: see docs/REPRODUCE.md
 pytest                                                                        # CPU tests, < 1 min
 
-# use the released dataset: read the Parquet files
-python -c "import pandas as pd; b = pd.read_parquet('buildings.parquet'); print(b.kwp.sum() / 1e6, 'GWp')"
+# use the released dataset (GitHub release data-2026.1: 1.3 GB of Parquet)
+gh release download data-2026.1 -R boblucas/nl-rooftop-pv -D dataset && (cd dataset && sha256sum -c SHA256SUMS)
+python -c "import pandas as pd; b = pd.read_parquet('dataset/buildings.parquet'); print(b.kwp.sum() / 1e6, 'GWp')"
 
 # reproduce one imagery year (~2.4 TB disk, one 24 GB GPU, ~3 days end to end)
 nlpv download ortho; nlpv download cameras; nlpv download 3dbag; nlpv download bag

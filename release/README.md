@@ -62,7 +62,10 @@ merge → facets ∥ flat orientation → artifact), plus the ground installatio
 | ground_installations_2026.parquet | 79,394,190 | 58067cec2c5b13f913c9172b900a3f6d742703c7ed871e61a5564f018601825f |
 | pv_history_2021_2026.parquet | 39,956,948 | b07c56cd742f8db6dfd4ef2bc83ffcf528087b3ae2f7cd4e2ae905b30dad0b42 |
 
-`metadata.json` of the rooftop artifact still holds the research input paths. The ground and history
+The dataset files (all but `national_pv.parquet`, an intermediate per-pand product) are attached to the
+GitHub release `data-2026.1` with a `SHA256SUMS` file. The `metadata.json` there has the research input
+paths removed (sha256 9c553126005733cc3b5c4976dfdd11da09e8a96b10c25684681ca268d5b62a86, 493 bytes); the staged
+copy above still holds them. The ground and history
 tables were produced by the research implementation of `nlpv.ground` / `nlpv.history` (verified identical
 on sample tiles, docs/REPRODUCE.md §8); `dist_building_m` is NaN where a tile has no building (fixed
 after the run: it was a float overflow value there).
