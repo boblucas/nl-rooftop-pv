@@ -42,6 +42,13 @@ check the following. Items marked **decision** need the author; items marked **c
       protection assessment before (a).
 - [ ] **decision: which product files** (buildings / facets / units / merged `national_pv.parquet`), and
       whether to include probability PNGs (~10 GB per pass; probably not).
+- [ ] **decision: ground and history tables.** `ground_installations_2026.parquet` includes many false small
+      detections (DATASET_CARD.md): publish as is with the caveat, or only installations above a size
+      threshold (e.g. >= 10 m² or >= 100 m²)? `pv_history_2021_2026.parquet` adds the year a building's PV
+      first appears (personal-data question as below).
+- [ ] **decision: ground labels.** Partly made by an AI agent with SAM 3 + OpenCV (g3 proposals, the test-set
+      masks before review); say so wherever they are published (DATA.md does). **check** the SAM 3 licence
+      terms for derived masks.
 
 ## Hosting
 
@@ -59,7 +66,7 @@ check the following. Items marked **decision** need the author; items marked **c
       `CITATION.cff` (not created yet).
 - [ ] Attribution text: proposed in docs/DATA.md ("Attribution text"); confirm wording with the
       publishers' requirements (Beeldmateriaal asks to refer to beeldmateriaal.nl in publications).
-- [ ] Edition / version naming (proposal: `2026.1`, label version `2026.10-v10`).
+- [ ] Edition / version naming (proposal: `2026.1`, label versions `2026.10-v10` and `2026.10-ground-v14`).
 
 ## Before pushing
 

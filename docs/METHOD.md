@@ -1,7 +1,7 @@
 # Method
 
 This document describes how the 2026 dataset was made and why. Numbers are from the research notes
-of 2-6 October 2026. "CV" always means spatial 5-fold cross-validation over 2 km blocks
+of 2-12 October 2026. "CV" always means spatial 5-fold cross-validation over 2 km blocks
 (`evaluate/folds.py`): a building is scored only by models that never saw anything in its block, and
 third-party Utrecht chips within 60 m of held-out buildings are removed from training.
 
@@ -14,6 +14,9 @@ cameras ─┤                                                                  
 3DBAG planes ──► facets per roof plane (pitched: azimuth/slope) ◄─────────────────────────────────┤
 AHN DSM ───────► flat-roof arrays: east-west / single-facing, facing, tilt ◄──────────────────────┘
 PVGIS ─────────► yield per orientation;  CBS ──► one kWp/m² factor  ──►  facets / buildings / units
+
+orthomosaic tiles ──► ground segmenter, every window on NL land ──► PV off the building union ──► ground installations
+2021-2025 tiles ────► ground segmenter where 2026 has PV ──► shape matching across lean ──► history per installation
 ```
 
 ## 1. Inputs and geometry
@@ -215,9 +218,75 @@ locations (935-1,087 kWh/kWp for south 35°) partly reflects TMY year sampling.
   for 82.7 %; most misses are panels on another building of the same site or buildings missing from
   both 3DBAG and the older BAG extract (hence the BAG-only footprints).
 
-## 10. Known limitations
+## 10. Ground PV (`ground/`)
+
+**Scope.** Ground PV = PV outside the building union: every BAG footprint (3DBAG, plus BAG-only
+footprints at ground + 4 m) together with its roof planes displaced for all three candidate cameras,
+dilated 0.5 m. Taking all three cameras, not the chosen one, makes the union generous: leaning roof PV
+never leaks into the ground product; the price is that ground PV right next to a building can be hidden.
+For the end use (generation behind a cable) that split is what matters: rooftop PV is counted per
+building, everything else here.
+
+**Model.** One segmenter for roofs and ground: the area recipe trained on the rooftop samples plus 447
+ground windows (`ground_g1` 200, `ground_g3_agent` 247). The rooftop models were trained near buildings
+only and fired on row shadows, water and field edges when run everywhere.
+
+**Labels.** Field masks are hard to draw: parks have hundreds of rows with gaps that are not PV. The g1
+windows were made with SAM 3 proposals cleaned by per-window OpenCV recipes (row frames fitted to the
+dominant edge angle, module-grid rows from frame lines, notch filling, border-aware ends), reviewed by the
+author over three rounds until all 200 were approved. Lessons:
+- *Full negatives.* With not-PV only near the labelled PV, the model learned row shadows as PV. Making
+  everything off the building union not-PV fixed that, but wrongly taught unlabelled rows of a partly
+  labelled park as not-PV (two parks of the test set were then missed). The final rule keeps PV that the
+  previous model detects outside the labelled rows' envelope (closing 2.5 m) unknown.
+- *Agent-made labels.* An AI agent running the same toolkit produced the test-set masks; after the author's
+  corrections they agreed with the final truth at 99.9 % pixel IoU; its 247 g3 windows were trained on before review. The
+  reviewed version (46 corrections) gave no better test score.
+
+**National pass.** Every 1024 px window touching NL land and valid imagery: ~37,000 tiles, ~45 h with
+`torch.compile` on an RTX 4090 capped at 200 W (compile: 1.6x; larger batches: nothing). A 20 cm coarse
+pre-pass was tested and rejected: it saves only 35-50 % (a third of all windows lies within 30 m of a
+building anyway) and missed ~40 % of the 2-10 m² arrays far from buildings (2-4 points of installation F1).
+
+**Accuracy.** On the held-out test set (DATASET_CARD.md): parks 120/120 installations, no false
+installations, 3.1 % median area error; installation F1 0.988 overall. The test set has 5 small
+installations near buildings, so small-array accuracy is unmeasured; a visual review of national
+detections found most ground detections under ~5 m² false (water, shadows, stored goods, glass,
+vehicles). The history (section 11) gives a cheap prior: 63 % of ground detections of 1-10 m² appear only
+in 2026, against 8-18 % for larger ones. It is a prior, not a filter: steady false positives (a skylight
+every year) look old, and new arrays look like false ones.
+
+## 11. History 2021-2025 (`history/`)
+
+**Imagery.** Beeldmateriaal publishes the 8 cm orthomosaic of every spring flight from 2021 as 1 km
+GeoTIFF tiles (JPEG, 256 px internal tiles). They are read in place with HTTP range requests, only the
+200 m blocks around 2026 PV (437,764 per year), ~0.2 s per block. The PDOK WMS was tried first and
+rejected: it re-encodes (10-35 % less sharp) and the model called ~2x the PV area in a dense city tile.
+2026 is native 5 cm (read at 8 cm with nearest resampling, like all training images); 2021-2025 are native
+8 cm and visibly softer. On the 2026 tiles the history reader reproduces the national result exactly
+(588 of 588 installations in a city tile).
+
+**Matching.** Each flight leans buildings differently: roofs shift 1-10 m between years. The 2026
+installation therefore cannot be compared pixel by pixel with an older year:
+- zero-shift overlap (1.5 m tolerance) missed the lean cases: in a review of 100 'present 2024, absent
+  2025, present 2026' cases, ~59 % were the 2025 model detecting the same array 2-7 m away;
+- image registration (normalised cross-correlation of the 2026 roof around the installation, panels
+  masked out) often locked onto other roofs: shadows differ between flights and terraced rows repeat;
+- matching the detected PV shapes works: Dice of the installation's 2026 PV against the year's PV over
+  shifts up to 10 m; the shift must point the way confident neighbours shift (nearby roofs lean the same
+  way between two flights, magnitude ~ height); the year's PV pixels can explain only one 2026
+  installation (claimed in order of match quality), so a new array cannot borrow the neighbour's old one;
+  shifts over 6 m need Dice >= 0.7. Validated on two reviews (100 cases each): 53 of 78 lean cases
+  recovered (the other 25: nothing detected in 2025), 0 of 78 truly absent cases called present.
+
+**first_seen.** The earliest year from which an installation is present in every later year with
+imagery, one missing year allowed (older-year misses: shade, glare turning panels white or pink, blur,
+small shed arrays, fragments of large arrays). In the review real one-year gaps (a renovation) were
+1 in 80.
+
+## 12. Known limitations
 
 See [DATASET_CARD.md](DATASET_CARD.md#known-limitations). The largest open issues are ownership
-semantics (one roof split over several pand, unregistered annexes), small low-contrast arrays, and the
-image date. A source-photo true-ortho line (roofs at their real position) was explored in the research
+semantics (one roof split over several pand, unregistered annexes), small low-contrast arrays, the
+image date, small ground detections (often false), and older-year misses in the history. A source-photo true-ortho line (roofs at their real position) was explored in the research
 repository; it removes lean by construction but is not part of this pipeline.

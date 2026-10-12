@@ -12,7 +12,7 @@ from .build import load_release, rasterize_sample, sample_image
 
 def check_human(labels_dir, reference_dir, n=40, seed=0, images=True, edge_rings=True, kinds=None) -> pd.DataFrame:
     """Rebuild `n` random samples (stratified by kind) and compare label / region / image with reference npz."""
-    S, P, R = load_release(labels_dir)
+    S, P, R = load_release(labels_dir, ground=False)   # rooftop samples (ground windows: tools/export_ground_labels.py)
     if kinds:
         S = S[S.kind.isin(kinds)]
     k = max(1, n // S.kind.nunique())

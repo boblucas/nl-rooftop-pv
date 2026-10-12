@@ -1,10 +1,13 @@
-# nl-rooftop-pv: rooftop solar panels for every building in the Netherlands
+# nl-rooftop-pv: solar panels in the Netherlands, per building and per installation
 
-`nlpv` builds a national rooftop photovoltaic (PV) dataset for the Netherlands from public data.
+`nlpv` builds a national photovoltaic (PV) dataset for the Netherlands from public data.
 For every BAG building (pand) it gives whether there are solar panels on its roof, the panel area,
 the orientation and tilt of each group of panels, an estimated installed capacity (kWp) and the
-expected annual yield. The 2026 edition is based on the 2026 8 cm aerial photographs of
-Beeldmateriaal Nederland (via PDOK), the BAG building register, 3DBAG roof planes and AHN height data.
+expected annual yield. Beyond the roofs it maps **ground-mounted and other non-BAG PV** (solar parks,
+field and garden arrays, PV on sheds and carports missing from BAG) as installations, and gives every
+2026 installation a **history 2021-2026** (in which spring flight it first appears). The 2026 edition is
+based on the 2026 8 cm aerial photographs of Beeldmateriaal Nederland (via PDOK), the 2021-2025 8 cm
+orthomosaics for the history, the BAG building register, 3DBAG roof planes and AHN height data.
 
 Why: grid operators, municipalities and researchers need to know where solar generation is
 connected, down to a street or a low-voltage cable. Public registers are aggregated (CBS per
@@ -23,6 +26,8 @@ produce a 2027 edition (see [docs/NEW_YEAR.md](docs/NEW_YEAR.md)).
 | `facets.parquet` | group of panels with one orientation | `pand_id`, `mount`, `azimuth_deg`, `tilt_deg`, `area_proj_m2`, `area_panel_m2`, `kwp`, `yield_kwh_kwp`, `kwh_yr`, `p99_kw` |
 | `units.parquet` | roof unit (pand whose footprints touch) | `n_pand`, `pv_pand`, `pv_area_m2`, `kwp`, `kwh_yr` |
 | `metadata.json` | | kWp calibration factor, totals, shares by orientation source |
+| `ground_installations_2026.parquet` | ground / non-BAG installation (255,583) | `x`, `y`, `area_m2` (off the building union), `area_on_union_m2`, `p_mean`, `dist_building_m`, `polygon` |
+| `pv_history_2021_2026.parquet` | 2026 PV installation, roofs and ground (2.75 M) | `x`, `y`, `m2_2026`, `p2021`…`p2025` (present in that flight), `first_seen`, `flicker`, `kind` |
 
 Coordinates are RD New (EPSG:28992). Full schemas, units and limitations: [docs/DATASET_CARD.md](docs/DATASET_CARD.md).
 
@@ -40,13 +45,21 @@ Coordinates are RD New (EPSG:28992). Full schemas, units and limitations: [docs/
    single-facing racks, a facing and a tilt from the AHN surface model (tilt calibrated on lidar points).
 5. Capacity is panel area x one national kWp/m² factor, calibrated to the CBS rooftop capacity.
    Yield per orientation comes from PVGIS typical meteorological years.
+6. Ground PV: a segmenter trained on the rooftop labels plus 447 ground windows runs over every 8 cm
+   window on NL land; PV outside the building union (footprints + roof planes displaced for all three
+   candidate cameras) forms the ground installations; PV inside it is rooftop PV, counted in step 1-5.
+7. History: the same model runs on the 2021-2025 orthomosaics where 2026 has PV (original tiles read
+   with HTTP range requests); each 2026 installation is matched by the shape of its detected panels,
+   allowing the 1-10 m shift by which the flights lean roofs differently.
 
 Details and the lessons behind each choice: [docs/METHOD.md](docs/METHOD.md).
 
 ## Accuracy (2026)
 
-All numbers come from blind expert review or spatial cross-validation (models never saw the 2 km block
-of a test building). Sample sizes are small; the evaluation sets are described in the dataset card.
+Rooftop numbers come from blind expert review or spatial cross-validation (models never saw the 2 km block
+of a test building). Ground numbers come from a held-out test set reviewed by the author; the history and
+the small-detection caveats from visual reviews of 100 random cases each, done by an AI agent (not an
+expert). Sample sizes are small; the evaluation sets are described in the dataset card.
 
 - **Presence on random address buildings**: two blind expert review rounds of the national product,
   198 buildings in total: 0 missed, 2 false detections (precision ≈ 0.98, recall 1.00 with a 95 %
@@ -68,6 +81,15 @@ of a test building). Sample sizes are small; the evaluation sets are described i
 - **Known gaps**: installations after the spring 2026 flight are missing; solar-thermal collectors may
   be counted as PV; several percent of individual arrays (mostly small, low-contrast ones) are missed;
   kWp uses one national W/m² factor (municipal deviations of roughly ±15 %).
+- **Ground PV** (held-out test set of 200 windows, author-reviewed): solar parks 120 of 120 installations
+  found, no false installations, median area error 3.1 %; all installations F1 0.988. The test set has only
+  5 small installations near buildings, so small-array accuracy is **not** established: a visual review
+  (AI agent, 100 cases) of national detections found most ground detections under ~5 m² to be false (water, shadows, stored
+  goods, glass). Use the large installations; treat the small ones as candidates.
+- **History**: 2.75 M installations; present in 2021 / 2023 / 2025: 42 % / 68 % / 87 % by count, 45 % /
+  73 % / 92 % by area. Older flights are softer (native 8 cm vs 5 cm in 2026): the model drops out for a
+  year on ~6.6 % of installations (bridged when a single year is missing), and ~40 % of installations
+  first seen in 2026 were false detections in a visual review (AI agent; mostly < 5 m²).
 
 ## Quick start
 
@@ -86,6 +108,10 @@ nlpv national --model presence; nlpv presence apply
 nlpv national --model area; nlpv merge
 nlpv download ahn; nlpv facets; nlpv flat-orientation
 nlpv download cbs; nlpv yield-table; nlpv artifact
+
+# ground PV and history (models.ground)
+nlpv prepare land; nlpv ground national; nlpv ground collect; nlpv ground evaluate
+nlpv download history-index; nlpv history plan; nlpv history segment; nlpv history shape; nlpv history aggregate
 ```
 
 The inference stages need the released model weights; training needs the vector labels (see
@@ -99,9 +125,11 @@ configs/      year configs (2026.yaml, 2027.example.yaml, local.example.yaml), p
 src/nlpv/     sources/ (downloads, BAG parsing), labels/ (vector labels <-> training rasters),
               seg/ (model, training, inference, pseudo-labels), ownership.py, parallax.py, national.py,
               presence/, merge.py, roof_units.py, orientation/ (facets, flat roofs, AHN, LAZ calibration),
-              yield_table.py, artifact.py, validate/, evaluate/, review/ (expert review app)
+              yield_table.py, artifact.py, validate/, evaluate/, review/ (expert review app),
+              ground/ (building union, national ground pass, test-set evaluation),
+              history/ (older-year imagery, history pass, shape matching, aggregation)
 tests/        CPU unit tests; tests/test_realdata.py runs against local data when configured
-tools/        export_labels.py (how the label release was made from the research data)
+tools/        export_labels.py, export_ground_labels.py (how the label release was made from the research data)
 release/      what a release contains (labels, weights, dataset) with sizes and checksums
 docs/         METHOD, DATA, DATASET_CARD, REPRODUCE, NEW_YEAR
 ```

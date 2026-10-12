@@ -92,3 +92,18 @@ nlpv $C download liander; nlpv $C validate pc6; nlpv $C validate cbs
 ```
 The yield table does not depend on the year. Compare the national totals with the 2026 edition and with
 CBS: the share of PV buildings and the kWp/m² factor should move smoothly from year to year.
+
+## 6. Ground PV and history
+
+```bash
+nlpv $C prepare land                                   # municipalities of the new year
+nlpv $C ground national; nlpv $C ground collect; nlpv $C ground evaluate
+nlpv $C download history-index; nlpv $C history plan; nlpv $C history segment
+OMP_NUM_THREADS=1 nlpv $C history shape; nlpv $C history aggregate
+```
+The ground model carries over like the rooftop models; `ground evaluate` scores it on the 2026 test
+windows read from the **new** tiles (the labels are positions of 2026 PV: new installations in those
+windows count as false positives, removed ones as misses, so check its few changed windows by eye before
+reading the score as a domain shift). The history gains the previous national year: its 5 cm tiles are
+read at 8 cm exactly like the national pass. Columns keep the name `m2_2026` for the reference-year area;
+rename it in the release if the reference year changes.

@@ -64,7 +64,7 @@ def train(data, out, recipe: dict, fold: int = -1, nfolds: int = 5, workers: int
     base_lrs = [recipe["enc_lr"], recipe["lr"]]
     opt = torch.optim.AdamW([dict(params=enc, lr=base_lrs[0]), dict(params=dec, lr=base_lrs[1])], weight_decay=0.01)
     meta = json.load(open(Path(data) / "human.json"))
-    meta = [m for m in meta if m["sample_id"] in subset_ids(meta, subset)]
+    meta = [m for m in meta if m["sample_id"] in subset_ids(meta, subset, recipe.get("ground_rounds"))]
     ids = {m["sample_id"] for m in meta}
     exclude_xy = None
     if fold >= 0:
@@ -116,19 +116,24 @@ def train(data, out, recipe: dict, fold: int = -1, nfolds: int = 5, workers: int
     return out / "final.pt"
 
 
-def subset_ids(meta, subset: str | None) -> set:
+def subset_ids(meta, subset: str | None, ground_rounds=None) -> set:
     """Sample ids for a recipe's `subset`:
-    None   all expert samples (as `--all_human` in the research code);
+    None   all expert rooftop samples (as `--all_human` in the research code);
     "fit"  the original FIT split only (subset == "train"; used by the first teacher);
     "v5"   the samples that existed in data v5 (local2026 + human2023);
-    "v6"   v5 + national review round 1 (the presence-classifier CV of 2026)."""
+    "v6"   v5 + national review round 1 (the presence-classifier CV of 2026).
+    Ground-PV windows (kind "ground") are added only for the rounds listed in `ground_rounds`
+    (the ground recipe: ground_g1 + ground_g3_agent); test windows never."""
+    meta = [m for m in meta if m.get("subset") != "test"]
+    roof = [m for m in meta if m["kind"] != "ground"]
+    ground = {m["sample_id"] for m in meta if m["kind"] == "ground" and m.get("source_round") in set(ground_rounds or ())}
     if not subset:
-        return {m["sample_id"] for m in meta}
+        return {m["sample_id"] for m in roof} | ground
     if subset == "fit":
-        return {m["sample_id"] for m in meta if m.get("subset", "train") == "train"}
+        return {m["sample_id"] for m in roof if m.get("subset", "train") == "train"} | ground
     rounds = {"v3": {"local2026", "human2023"}, "v5": {"local2026", "human2023"},
               "v6": {"local2026", "human2023", "national_r1"}}[subset]
-    return {m["sample_id"] for m in meta if m.get("source_round", m["kind"]) in rounds}
+    return {m["sample_id"] for m in roof if m.get("source_round", m["kind"]) in rounds} | ground
 
 
 def seed_everything(seed: int = 0):

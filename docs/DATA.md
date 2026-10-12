@@ -10,14 +10,20 @@ Licences were checked on the publishers' pages in October 2026; re-check them be
 | Orthomosaic RGB "HRL", 8 cm, 1 km GeoTIFF tiles | Beeldmateriaal Nederland, via the basisdata.nl portal / PDOK | segmentation input, review images | flight spring 2026; 40,247 tiles, 1.98 TB | CC BY 4.0 | "Beeldmateriaal Nederland (beeldmateriaal.nl)" |
 | Beeldmiddenoverzicht (exposure centres) | Beeldmateriaal Nederland | camera positions for relief displacement | 40 GeoPackages, 224,877 exposures, 40 MB | CC BY 4.0 (same dataroom) | as above |
 | Luchtfoto WMS 2023/2024/2025 HR | Beeldmateriaal Nederland via PDOK | images of the 2023 expert samples; context layers in review queues | WMS `service.pdok.nl/hwh/luchtfotorgb/wms/v1_0` | CC BY 4.0 | as above |
+| Orthomosaic RGB "HRL", 8 cm, 2021-2025 (1 km GeoTIFF tiles, indexes `BM_HRL<year>O_TIF.json`, 2025: `BM_HRL2025O_RGB_TIF.json`) | Beeldmateriaal Nederland, basisdata.nl portal | history: the ground model on earlier spring flights where 2026 has PV | ~40,800 tiles and 1.5-3.7 TB per year; only the needed 200 m blocks are read with HTTP range requests (~2 GB of index, no tiles stored) | CC BY 4.0 | as above |
 | 3DBAG LoD2.2 (GeoPackage) | 3D geoinformation group TU Delft and 3DGI | roof planes (height, slope, azimuth), ground height, footprints | v20250903; 20 GB zip, 112 GB unzipped | CC BY 4.0 | "3DBAG by the 3D geoinformation research group (TU Delft) and 3DGI" |
 | BAG national extract (LV BAG XML) | Kadaster, via PDOK | current pand (incl. buildings not yet in 3DBAG), VBO + postcodes for validation, roof units | extract of 8 Sep 2026; 3.7 GB zip | public domain (CC0) per PDOK | "Kadaster, Basisregistratie Adressen en Gebouwen (BAG)" |
 | AHN5 / AHN6 DSM 0.5 m | Rijkswaterstaat / Het Waterschapshuis (AHN) | flat-roof rack geometry, tilt | AHN5 kaartbladen 2023-2024 (~150 GB for the sheets with flat PV), AHN6 1 km tiles 2025 (partial coverage, ~105 GB) | open data without restrictions (CC0 per PDOK) | "Actueel Hoogtebestand Nederland (AHN)" |
 | AHN point clouds (LAZ) | AHN | optional: calibration of DSM tilt (5 files, 7.1 GB) | AHN5 2023/2024, AHN6 2025 | as above | as above |
 | CBS StatLine 85005NED "Zonnestroom; vermogen bedrijven en woningen, regio" | Statistics Netherlands (CBS) | national kWp calibration; municipal validation | period 2025 (end of year) | CC BY 4.0 | "CBS StatLine" |
-| CBS municipal boundaries (gebiedsindelingen, generalised) | CBS via PDOK | municipal validation | 2025 | CC BY 4.0 | "CBS / PDOK" |
+| CBS municipal boundaries (gebiedsindelingen, generalised) | CBS via PDOK | municipal validation; their union is the NL land mask of the ground pass (35,087.7 km²) | 2025 | CC BY 4.0 | "CBS / PDOK" |
 | PVGIS typical meteorological year (hourly) | European Commission, Joint Research Centre | yield per orientation (16 locations) | PVGIS API via pvlib | free use with acknowledgement (EC reuse policy) | "PVGIS © European Union, 2001-2026" |
 | Liander small-consumer consumption and feed-in per postcode range | Liander (network operator) | validation only (not redistributed) | reference date 1 Jan 2026 | Liander open-data terms (disclaimer on liander.nl) | "Liander open data" |
+
+Used only to choose where to look when building the ground-PV label and test windows (no labels, no
+model input, nothing redistributed): OpenStreetMap solar plants (`power=plant` + `plant:source=solar`;
+ODbL, © OpenStreetMap contributors) and the RVO SDE++ register of subsidised field and floating systems
+(July 2026, addresses geocoded to postcode centroids).
 
 ## Training data from third parties (downloaded from the original source, not redistributed)
 
@@ -46,6 +52,15 @@ Presence answers and panel outlines by the project's expert annotator (September
 source-photo true orthos. Exported to `labels/*.parquet` (see DATASET_CARD.md#labels). Whether and under
 which licence these are published is a release decision (RELEASE_CHECKLIST.md).
 
+## Ground-PV labels (this project)
+
+The ground windows (`labels/ground_*.parquet`) were made with tooling rather than drawn by hand: SAM 3
+(Meta, "solar panel" text prompt, local weights) proposed masks, and per-window OpenCV recipes (row-frame
+fits, module-grid rows, notch filling) cleaned them. The author reviewed every g1 window over three rounds
+and the 200 test windows; 247 g3 windows were made by an AI agent with the same toolkit and later
+reviewed by the author (both versions are released). Only PDOK imagery (2026 RGB, 2026 CIR for the
+test-set review) was used.
+
 ## Attribution text (suggested)
 
 > Contains data from Beeldmateriaal Nederland (beeldmateriaal.nl, CC BY 4.0), 3DBAG by the 3D
@@ -54,5 +69,6 @@ which licence these are published is a release decision (RELEASE_CHECKLIST.md).
 > R. Fidder / Utrecht University (DOI 10.24416/UU01-NRFYSC, CC BY 4.0) and the University of
 > Groningen (DOI 10.5281/zenodo.14860030, CC BY 4.0).
 
-Only the public sources above enter the models and outputs. The review app in this repository shows
+Only the public sources above enter the models and outputs; OpenStreetMap and the SDE++ register only
+steered where label windows were placed. The review app in this repository shows
 only PDOK imagery.

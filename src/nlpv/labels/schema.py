@@ -24,6 +24,13 @@ label_polygons.parquet  sample_id, cls, geometry (MultiPolygon on 8 cm pixel edg
   Pixels covered by no polygon are unknown (ignored by the loss).
 target_regions.parquet  sample_id, geometry: the target roof region (crop centre / MIL region)
 area_truth.csv          per-building PV area truth (see evaluate/area.py)
+
+Ground-PV windows (GROUND_LABEL_VERSION, tools/export_ground_labels.py), same columns, separate files:
+ground_samples.parquet / ground_label_polygons.parquet / ground_target_regions.parquet / ground_manifest.json
+  kind = ground, pand_id empty; source_round = ground_g1 | ground_g3_agent | ground_g3_reviewed | ground_test;
+  cls = pv | not_pv (no edge ring); region = the window's PV (crop centre). ground_test has subset = test and is
+  never built into a training directory (nlpv ground evaluate reads it). Recipes select ground rounds explicitly
+  (`ground_rounds`); without it a recipe trains on the rooftop samples only, as the 2026 rooftop models did.
 expert_answers.parquet  raw October 2026 review answers (verdict, drawn PV polygons, no comments)
 external_chips.csv      Utrecht / Emmen chips used for training (rebuilt from the original downloads)
 """
@@ -39,5 +46,13 @@ SOURCE_ROUND_DATES = {
     "national_r1": "2026-10-03",   # blind national review, round 1
     "national_r2": "2026-10-04",   # blind national review, round 2
 }
+GROUND_LABEL_VERSION = "2026.10-ground-v14"
+GROUND_ROUND_DATES = {
+    "ground_g1": "2026-10-07",            # 200 windows, approved by the author after three review rounds
+    "ground_g3_agent": "2026-10-07",      # 247 agent-labelled windows (the published ground model trained on these)
+    "ground_g3_reviewed": "2026-10-08",   # the same windows after the author's review (46 corrected, 1 dropped)
+    "ground_test": "2026-10-07",          # 200 held-out windows, author-reviewed agent masks
+}
+GROUND_FILES = ("ground_samples.parquet", "ground_label_polygons.parquet", "ground_target_regions.parquet", "ground_manifest.json")
 FILES = ("samples.parquet", "label_polygons.parquet", "target_regions.parquet", "area_truth.csv",
          "expert_answers.parquet", "external_chips.csv", "manifest.json")

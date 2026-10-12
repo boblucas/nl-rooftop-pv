@@ -101,6 +101,43 @@ nlpv validate cbs; nlpv validate pc6    # aggregate checks
 `facets` and `flat-orientation` can run in parallel; both are resumable per tile. Flat orientation
 reads imagery windows and the AHN DSM per building (peak ~4-5 GB per worker).
 
+## 4b. Ground PV and history (GPU + CPU)
+
+```bash
+nlpv download cbs; nlpv prepare land          # NL land = union of the CBS municipalities
+nlpv ground national                          # every window on NL land, model `models.ground` (resumable)
+nlpv ground collect                           # per-tile installations -> ground.installations
+nlpv ground evaluate                          # held-out ground test windows of the label release
+nlpv download history-index                   # 2021-2025 tile indexes (small JSON, no imagery)
+nlpv history plan                             # what to read per tile, from the ground pass maps
+nlpv history segment                          # GPU, 2025 -> 2021 (range reads, resumable per tile-year)
+OMP_NUM_THREADS=1 nlpv history shape          # CPU shape matching, all years
+nlpv history aggregate                        # history table + summary
+```
+
+| stage | 2026 run | notes |
+|---|---|---|
+| ground national | 37,013 tiles on land, ~45 h compiled at a 200 W GPU cap (0.019 s per window; 0.031 eager) | 6 readers, 8 writers, batch 12; batch size did not matter, `torch.compile` gave 1.6x |
+| ground collect | 2 min | 255,583 installations |
+| history plan | 30 min CPU | 32,539 tiles with PV, 437,764 blocks of 200 m, 1,285,046 windows per year |
+| history segment | ~9.5 h per year (~3,900 tiles/h) with the GPU shared | network: ~0.2 s per 200 m block range read; 6 readers x 4 threads |
+| history shape | ~2.5 h for 5 years, 40 processes | `OMP_NUM_THREADS=1`: without it OpenCV gave each worker 190 threads (load 257 on 48 cores) |
+| history aggregate | 10 min | |
+
+Operational lessons from the 2026 runs:
+- **Do not use the PDOK WMS for the history.** It serves re-encoded JPEG (10-35 % less sharp than the
+  tiles; 2,500 px maximum per request) and the model then calls about twice the PV area in a city tile.
+  The original tiles of every year are on the portal and read in place.
+- **2026 tiles are 5 cm, earlier years 8 cm.** Any reader must resample 2026 exactly like
+  `imagery.read_window` (nearest via `out_shape`); `history.imagery.read_block` is verified bit-identical.
+- **One run per output directory.** A watcher that restarted the history pass when the service stopped
+  (an oomd kill) started a second run on the same tiles; both wrote the same files for hours. Decode-check
+  outputs written while two runs overlapped (none were damaged in 2026) and gate follow-up jobs on the
+  pass's own completion message, not on the service state.
+- **Read errors**: three tiles failed in the ground pass because one source tile had become unreadable on
+  a degraded disk array (ZFS returned "No data available"). Re-download such a tile and re-run: the pass
+  skips finished tiles.
+
 ## 5. Smoke test
 
 A short end-to-end check of inference + postprocess on real tiles (single process, no compile,
@@ -139,6 +176,15 @@ nlpv cv --recipe presence --subset v6  # out-of-fold features for the classifier
 nlpv presence fit                      # logistic classifier + threshold
 ```
 
+Ground model (published = research "v14"): `nlpv labels build` also builds the ground windows (not the
+test windows); the recipe adds rounds `ground_g1` + `ground_g3_agent` to all rooftop samples:
+
+```bash
+nlpv train --recipe ground                     # -> runs/final_ground (2,870 samples, ~35 min)
+nlpv ground evaluate --ckpt runs/final_ground/final.pt
+nlpv train --recipe ground_reviewed            # the author-reviewed g3 masks instead ("v15")
+```
+
 Differences from the 2026 run that cannot be removed with public data:
 - The 2026 presence model and its teachers were trained on expert crops resampled from their original
   exports (data v2-v5). Those exports are not public; rebuilt samples are read from the orthomosaic
@@ -175,9 +221,15 @@ regions and images (2026: bit-exact; 2023 WMS images: mean difference 0.23 grey 
 | LAZ tilt calibration fit on the research evaluation table | 3.745 + 0.810·DSM (n = 56), 6.323 + 0.888·DSM (n = 670), as in `TILT_CAL` |
 | camera parser on the 40 research GeoPackages | 224,877 exposures, values identical to the research Parquet |
 | `download cbs`, tile list from the imagery index | byte-identical data / identical tile set (40,247) |
+| ground label release → rasters (all 893 windows) and images (12 sampled) | bit-exact; recipe sample sets identical to research data v14 (2,870) / v15 (2,869); rooftop recipes unchanged (2,423) |
+| `nlpv ground evaluate` with the published ground model | installation F1 0.988 (R 0.984, P 0.992), area 3.2 %, window F1 0.984 — identical to the research score |
+| `nlpv ground national`, 2 tiles, eager vs the compiled production pass | same installations, area within 0.1 m², PV pixel IoU 0.997-0.998 (GPU numerics) |
+| NL land mask from the CBS 2025 municipalities | identical to the research mask (35,087.7 km², symmetric difference 0) |
+| `history.imagery.read_block` vs `imagery.read_window` (2026, incl. tile edges) | bit-identical |
+| `nlpv history plan / segment / shape` for 2025, 3 tiles | probability maps, installation tables and presence calls identical to the research outputs |
 | Liander download + postcode expansion | files identical; connections / feed-in per PC6 match the reference build (99.6 % identical counts) |
 
-Not run end to end in this repository: the national passes themselves, merge on the full product,
+Not run end to end in this repository: the national passes themselves (rooftop, ground, history), merge on the full product,
 artifact on the national data (unit-tested on synthetic inputs), downloads of the orthomosaic,
 3DBAG, BAG, AHN, Utrecht and Emmen archives, BAG VBO/NUM parsing of the full extract, training and
 pseudo-labelling (GPU-heavy; the code paths are the research ones, the loss and data loader are unit-tested).

@@ -52,6 +52,9 @@ def cmd_download(a, cfg):
         d.utrecht()
     elif what == "emmen":
         d.emmen()
+    elif what == "history-index":
+        from .history.imagery import download_indexes
+        download_indexes(cfg["history.years"])
 
 
 def cmd_prepare(a, cfg):
@@ -82,6 +85,11 @@ def cmd_prepare(a, cfg):
     elif a.what == "ahn-index":
         from .orientation.ahn import build_index
         build_index()
+    elif a.what == "land":
+        from .ground.union import build_land
+        out = cfg.path("ground.land")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        build_land(cfg.path("cbs.dir") / "municipalities.json", out)
 
 
 def cmd_labels(a, cfg):
@@ -236,6 +244,37 @@ def cmd_validate(a, cfg):
         check(a.national or cfg.path("national.merged"), cfg.path("bag.vbo"), files["consumption_url"], files["feedin_url"])
 
 
+def cmd_ground(a, cfg):
+    from .ground import national
+    if a.what == "national":
+        national.run(a.ckpt or cfg.path("models.ground"), _tiles_arg(a.tiles, cfg), a.out or cfg.path("ground.run"),
+                     readers=a.readers or cfg["ground.readers"], writers=a.writers or cfg["ground.writers"],
+                     batch=a.batch or cfg["ground.batch"], compile_model=not a.no_compile)
+    elif a.what == "collect":
+        national.collect(a.out or cfg.path("ground.run"), cfg.path("ground.installations"))
+    elif a.what == "evaluate":
+        from .ground.evaluate import score
+        score(a.ckpt or cfg.path("models.ground"), a.labels or cfg.path("labels.dir"), out=a.report)
+
+
+def cmd_history(a, cfg):
+    years = [int(y) for y in a.years.split(",")] if a.years else cfg["history.years"]
+    if a.what == "plan":
+        from .history.segment import plan
+        plan(_tiles_arg(a.tiles, cfg), procs=a.procs or 16)
+    elif a.what == "segment":
+        from .history.segment import run
+        run(a.ckpt or cfg.path("models.ground"), _tiles_arg(a.tiles, cfg), years, readers=cfg["history.readers"],
+            threads=cfg["history.threads"], writers=cfg["history.writers"], batch=cfg["history.batch"], compile_model=not a.no_compile)
+    elif a.what == "shape":
+        from .history.shape import run
+        run(years, tiles=_tiles_arg(a.tiles, cfg) if a.tiles else None, procs=a.procs or cfg["history.shape_procs"])
+    elif a.what == "aggregate":
+        from .history.aggregate import run
+        gi = cfg.path("ground.installations")
+        run(years, ground_installations=gi if gi.exists() else None)
+
+
 def cmd_review(a, cfg):
     if a.what == "queue":
         import pandas as pd
@@ -256,19 +295,19 @@ def cmd_review(a, cfg):
 # ----------------------------------------------------------------------------- parser
 
 def parser():
-    ap = argparse.ArgumentParser(prog="nlpv", description="National Dutch rooftop PV dataset pipeline")
+    ap = argparse.ArgumentParser(prog="nlpv", description="National Dutch PV dataset pipeline (rooftop, ground, history)")
     ap.add_argument("-c", "--config", action="append", help="YAML config (repeatable; default configs/2026.yaml)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("download", help="download public inputs")
-    p.add_argument("what", choices=["ortho", "cameras", "3dbag", "bag", "ahn", "cbs", "liander", "utrecht", "emmen"])
+    p.add_argument("what", choices=["ortho", "cameras", "3dbag", "bag", "ahn", "cbs", "liander", "utrecht", "emmen", "history-index"])
     p.add_argument("--workers", type=int, default=6)
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--tiles", default=None, help="x_y,x_y or JSON list (ortho / ahn subset)")
     p.set_defaults(fn=cmd_download)
 
-    p = sub.add_parser("prepare", help="derived inputs: tile list, BAG parse + BAG-only set, roof units, AHN index")
-    p.add_argument("what", choices=["tiles", "bag", "roof-units", "ahn-index"])
+    p = sub.add_parser("prepare", help="derived inputs: tile list, BAG parse + BAG-only set, roof units, AHN index, NL land")
+    p.add_argument("what", choices=["tiles", "bag", "roof-units", "ahn-index", "land"])
     p.add_argument("--workers", type=int, default=4)
     p.set_defaults(fn=cmd_prepare)
 
@@ -285,7 +324,7 @@ def parser():
     p.set_defaults(fn=cmd_labels)
 
     p = sub.add_parser("train", help="train a segmenter recipe (GPU)")
-    p.add_argument("--recipe", default="area", choices=["area", "presence", "teacher0", "teacher1"])
+    p.add_argument("--recipe", default="area", choices=["area", "presence", "teacher0", "teacher1", "ground", "ground_reviewed"])
     p.add_argument("--fold", type=int, default=-1)
     p.add_argument("--data", default=None)
     p.add_argument("--subset", default=None, choices=[None, "fit", "v5", "v6"])
@@ -395,6 +434,28 @@ def parser():
     p.add_argument("--national", default=None)
     p.add_argument("--col", default="pv_area_m2")
     p.set_defaults(fn=cmd_validate)
+
+    p = sub.add_parser("ground", help="ground / non-BAG PV: national pass, collect installations, test-set evaluation")
+    p.add_argument("what", choices=["national", "collect", "evaluate"])
+    p.add_argument("--ckpt", default=None, help="default models.ground")
+    p.add_argument("--tiles", default=None)
+    p.add_argument("--out", default=None, help="run dir (default ground.run)")
+    p.add_argument("--labels", default=None, help="label release dir with the ground_test windows (evaluate)")
+    p.add_argument("--report", default=None, help="prefix for per-installation / per-window CSVs (evaluate)")
+    p.add_argument("--readers", type=int, default=None)
+    p.add_argument("--writers", type=int, default=None)
+    p.add_argument("--batch", type=int, default=None)
+    p.add_argument("--no-compile", action="store_true")
+    p.set_defaults(fn=cmd_ground)
+
+    p = sub.add_parser("history", help="2021-2025 history of the 2026 installations: plan, segment (GPU), shape, aggregate")
+    p.add_argument("what", choices=["plan", "segment", "shape", "aggregate"])
+    p.add_argument("--years", default=None, help="comma-separated (default history.years)")
+    p.add_argument("--ckpt", default=None, help="default models.ground")
+    p.add_argument("--tiles", default=None)
+    p.add_argument("--procs", type=int, default=None)
+    p.add_argument("--no-compile", action="store_true")
+    p.set_defaults(fn=cmd_history)
 
     p = sub.add_parser("review", help="expert review queue / app / scoring / label ingestion")
     p.add_argument("what", choices=["queue", "serve", "score", "ingest"])

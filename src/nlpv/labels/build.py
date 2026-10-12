@@ -26,12 +26,18 @@ from ..raster import GSD, rasterize_exact
 _CTX: dict = {}
 
 
-def load_release(labels_dir):
+def load_release(labels_dir, ground=True):
+    """Samples, label polygons and target regions of the release; the ground-PV windows are appended when
+    their files are present (ground_*.parquet, see labels/schema.py)."""
     import geopandas as gpd
     d = Path(labels_dir)
     S = gpd.read_parquet(d / "samples.parquet")
     P = gpd.read_parquet(d / "label_polygons.parquet")
     R = gpd.read_parquet(d / "target_regions.parquet")
+    if ground and (d / "ground_samples.parquet").exists():
+        S = pd.concat([S, gpd.read_parquet(d / "ground_samples.parquet")], ignore_index=True)
+        P = pd.concat([P, gpd.read_parquet(d / "ground_label_polygons.parquet")], ignore_index=True)
+        R = pd.concat([R, gpd.read_parquet(d / "ground_target_regions.parquet")], ignore_index=True)
     return S, P, R
 
 
@@ -68,7 +74,7 @@ def sample_image(row):
 
 
 def meta_entry(row) -> dict:
-    fp = wkb.loads(row["footprint_wkb"]) if row.get("footprint_wkb") is not None else None
+    fp = wkb.loads(row["footprint_wkb"]) if isinstance(row.get("footprint_wkb"), (bytes, bytearray)) else None
     return dict(sample_id=row["sample_id"], pand_id=row["pand_id"], kind=row["kind"], source_round=row["source_round"],
                 subset=row["subset"], truth=bool(row["truth"]), dense=bool(row["dense"]), trusted=bool(row["trusted_outline"]),
                 stratum=row.get("stratum") or "", size=int(row["width_px"]),
@@ -95,6 +101,7 @@ def _work(sid):
 
 def build(labels_dir, out_dir, edge_rings=True, images=True, kinds=None, sample_ids=None, workers=4):
     S, P, R = load_release(labels_dir)
+    S = S[S.subset != "test"]          # held-out test windows never enter a training directory
     if kinds:
         S = S[S.kind.isin(kinds)]
     if sample_ids is not None:

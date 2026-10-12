@@ -68,3 +68,15 @@ national:
   facets: runs/2027/facets
   flat: runs/2027/flat_orientation
   artifact: runs/2027/artifact
+
+ground:
+  land: meta/nl_land_2026.parquet            # CHECK: union of the municipalities of cbs.municipalities_url (`nlpv prepare land`)
+
+history:
+  # The previous national year becomes a history year. Its tiles are 5 cm: read_block resamples to 8 cm
+  # with nearest, as for the national pass.
+  years: [2026, 2025, 2024, 2023, 2022, 2021]
+  index_url_by_year:
+    2025: https://basisdata.nl/hwh-portal/20230609_tmp/links/nationaal/Nederland/BM_HRL2025O_RGB_TIF.json
+    2026: https://basisdata.nl/hwh-portal/20230609_tmp/links/nationaal/Nederland/BM_HRL2026O_RGB_TIF.json
+

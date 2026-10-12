@@ -81,6 +81,7 @@ models:                                      # release weights (or your own `nlp
   presence: models/presence_final_v1.pt
   area: models/area_final_v10.pt
   presence_classifier: models/presence_classifier.joblib
+  ground: models/ground_final_v14.pt         # roofs + ground segmenter of the ground pass and the history pass
 
 training:
   # Recipes exactly as used for the 2026 models (arguments of the research trainer).
@@ -92,6 +93,14 @@ training:
                     weights: [0.45, 0.40, 0.15], pseudo: [], subset: fit}
   teacher1:        {steps: 10000, batch: 16, size: 384, lr: 2.0e-4, enc_lr: 1.0e-4, ema: 0.999, pos_weight: 3.0,
                     weights: [0.35, 0.25, 0.10, 0.30], pseudo: [runs/pseudo_v1], subset: v5}
+  # Ground-PV segmenter: the area recipe on the rooftop samples + ground windows (labels/schema.py).
+  # `ground` reproduces the published model (research "v14"); `ground_reviewed` uses the author-reviewed g3
+  # masks instead of the agent proposals (research "v15": installation F1 on the ground test set within 0.005
+  # of v14 but not better, so v14 ran nationally).
+  ground:          {steps: 10000, batch: 16, size: 384, lr: 2.0e-4, enc_lr: 1.0e-4, ema: 0.999, pos_weight: 3.0,
+                    weights: [0.45, 0.40, 0.15], pseudo: [], ground_rounds: [ground_g1, ground_g3_agent]}
+  ground_reviewed: {steps: 10000, batch: 16, size: 384, lr: 2.0e-4, enc_lr: 1.0e-4, ema: 0.999, pos_weight: 3.0,
+                    weights: [0.45, 0.40, 0.15], pseudo: [], ground_rounds: [ground_g1, ground_g3_reviewed]}
   pseudo_v1: {tiles: configs/2026/pseudo_tiles_v1.json, per_tile: 24, hi: 0.9, lo: 0.05, seed: 0, shards: 3}
   pseudo_v2: {tiles: configs/2026/pseudo_tiles_v2.json, per_tile: 24, hi: 0.9, lo: 0.05, seed: 1, shards: 3}
 
@@ -108,3 +117,25 @@ national:
   readers: 10                                # national pass: decode/scene workers
   writers: 10                                # ownership/feature workers
   batch: 8
+
+ground:                                      # ground-mounted / non-BAG PV (nlpv.ground, docs/METHOD.md "Ground PV")
+  land: meta/nl_land_2025.parquet            # [YEAR] union of the CBS municipalities (`nlpv prepare land`)
+  run: runs/national_ground                  # per tile: <x>_<y>.parquet installations + <x>_<y>_prob.png (all PV)
+  installations: runs/national_ground/ground_installations.parquet   # `nlpv ground collect`
+  readers: 6
+  writers: 8
+  batch: 12
+
+history:                                     # 2021-2025 history of the 2026 installations (nlpv.history)
+  years: [2025, 2024, 2023, 2022, 2021]      # [YEAR] earlier spring flights with an 8 cm orthomosaic (from 2021)
+  index_url: "https://basisdata.nl/hwh-portal/20230609_tmp/links/nationaal/Nederland/BM_HRL{year}O_TIF.json"
+  index_url_by_year:
+    2025: https://basisdata.nl/hwh-portal/20230609_tmp/links/nationaal/Nederland/BM_HRL2025O_RGB_TIF.json
+  index_dir: meta/history
+  run: runs/history                          # plan/, <year>/<x>_<y>_{prob,white}.png, _inst / _shape parquets
+  readers: 6
+  threads: 4                                 # range reads in flight per reader
+  writers: 12
+  batch: 12
+  shape_procs: 40
+
