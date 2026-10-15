@@ -1,7 +1,9 @@
 # Release assets
 
-Large files are not in git. They are staged outside the repository and must be uploaded to a host
-chosen at release time (GitHub release, Zenodo, Hugging Face; see RELEASE_CHECKLIST.md). After
+Large files are not in git. They are attached to GitHub releases of this (private) repository, each with a
+`SHA256SUMS` file: `data-2026.1` (the dataset, section 4), `labels-2026.10` (sections 1), `models-2026.10`
+(sections 2-3). A public host (Zenodo with a DOI, Hugging Face) is still a release decision
+(RELEASE_CHECKLIST.md). After
 downloading, put them where the config expects them (`labels.dir`, `models.*`, `yield_table`) or point
 an overlay config at them, and verify with `sha256sum -c`.
 

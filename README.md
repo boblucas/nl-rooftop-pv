@@ -127,7 +127,13 @@ nlpv ground capacity                                   # sites across tile borde
 ```
 
 The inference stages need the released model weights; training needs the vector labels (see
-[release/README.md](release/README.md)). Step-by-step instructions, compute and runtimes are in
+[release/README.md](release/README.md)). Both are attached to GitHub releases:
+
+```bash
+gh release download models-2026.10 -R boblucas/nl-rooftop-pv -D $NLPV_DATA_ROOT/models   # 1.1 GB weights + yield table
+gh release download labels-2026.10 -R boblucas/nl-rooftop-pv -D $NLPV_DATA_ROOT/labels   # 86 MB vector labels
+```
+(`yield_table.parquet` comes with the models; move it to `meta/` or point `yield_table` at it.) Step-by-step instructions, compute and runtimes are in
 [docs/REPRODUCE.md](docs/REPRODUCE.md); data sources and licences in [docs/DATA.md](docs/DATA.md).
 
 ## Repository layout
